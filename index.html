@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Resultados de laboratorio</title>
+<style>
+:root{--c:#0056b3;--t:#1b2430;--m:#5d6b7c;--l:#e3e8ee;--bg:#f3f6fa}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--t);background:var(--bg)}
+.w{max-width:720px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--l);border-radius:14px;padding:18px;margin-bottom:14px}
+h1{font-size:1.25rem;margin:0 0 2px}h2{font-size:1rem;margin:0 0 8px;color:var(--c)}
+.mut{color:var(--m);font-size:.9rem}.top{border-top:5px solid var(--c)}
+input{width:100%;padding:12px;font-size:1.2rem;letter-spacing:.3em;text-align:center;border:1px solid #c6cfda;border-radius:10px;margin:10px 0}
+button{background:var(--c);color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:1rem;cursor:pointer;width:100%}
+button.s{background:#fff;color:var(--c);border:1px solid var(--c);width:auto}
+table{width:100%;border-collapse:collapse;font-size:.95rem}th{font-size:.75rem;text-transform:uppercase;color:var(--m);text-align:left;padding:6px 4px;border-bottom:1px solid var(--l)}
+td{padding:9px 4px;border-bottom:1px solid #eef1f5;vertical-align:top}td.v{font-weight:600}td.r{text-align:right}
+.al{color:#b42318}.ba{color:#b54708}.fl{font-size:.7rem;font-weight:700;margin-left:4px}
+.err{color:#b42318;font-size:.95rem;margin:6px 0 0}.c{text-align:center}
+@media print{body{background:#fff}.no{display:none}.card{border:0;padding:0}}
+</style></head><body><div class="w" id="app"><div class="card c mut">Cargando…</div></div>
+<script>
+const RAW="https://raw.githubusercontent.com/laboratorioclinicotusaludesvida/resultados-lab/main";
+const q=new URLSearchParams(location.search), id=(q.get("i")||"").replace(/[^\w-]/g,""), secreto=location.hash.slice(1);
+const app=document.getElementById("app");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const b64=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+function msg(t,d){app.innerHTML=`<div class="card c"><h1>${t}</h1><p class="mut">${d}</p></div>`}
+async function descifrar(o,pin){
+  const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(secreto+"|"+pin),"PBKDF2",false,["deriveKey"]);
+  const k=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(o.s),iterations:o.it,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["decrypt"]);
+  const p=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(o.iv)},k,b64(o.ct));
+  return JSON.parse(new TextDecoder().decode(p));
+}
+function mostrar(d){
+  document.title="Resultados "+d.factura;
+  document.documentElement.style.setProperty("--c",/^#[0-9a-f]{6}$/i.test(d.lab.color)?d.lab.color:"#0056b3");
+  let h=`<div class="card top"><h1>${esc(d.lab.nombre)}</h1><div class="mut">${esc([d.lab.dir,d.lab.tel].filter(Boolean).join(" · "))}</div></div>
+  <div class="card"><h2>Paciente</h2><b>${esc(d.paciente)}</b><div class="mut">${esc([d.edad,d.sexo=="M"?"Masculino":d.sexo=="F"?"Femenino":""].filter(Boolean).join(" · "))}</div>
+  <div class="mut">Factura ${esc(d.factura)} · ${esc((d.fecha||"").slice(0,16))}${d.medico?" · Médico: "+esc(d.medico):""}</div></div>`;
+  for(const e of d.examenes){
+    h+=`<div class="card"><h2>${esc(e.n)}</h2><table><tr><th>Prueba</th><th>Resultado</th><th>Referencia</th></tr>`;
+    for(const p of e.p){
+      const cl=p.b=="ALTO"||p.b=="ANORMAL"?"al":p.b=="BAJO"?"ba":"";
+      h+=`<tr><td>${esc(p.n)}</td><td class="v ${cl}">${esc(p.v)} <span class="mut" style="font-weight:400">${esc(p.u)}</span>${p.b?`<span class="fl">${esc(p.b)}</span>`:""}</td><td class="mut">${esc(p.r)}</td></tr>`;
+    }
+    h+=`</table></div>`;
+  }
+  h+=`<div class="card mut">Validado ${esc((d.validado||"").slice(0,16))}${d.validador?" por "+esc(d.validador):""}${d.lab.resp?" · "+esc(d.lab.resp):""}.<br>Estos resultados no sustituyen la valoración de su médico.
+  <p class="no c"><button class="s" onclick="print()">Imprimir / guardar PDF</button></p></div>`;
+  app.innerHTML=h;
+}
+function pedirPin(o,falla){
+  app.innerHTML=`<div class="card c"><h1>Sus resultados</h1><p class="mut">Para proteger su privacidad escriba los <b>últimos 4 dígitos</b> de su documento de identidad (o de su teléfono si no dio documento).</p>
+  <form id="f"><input id="pin" inputmode="text" autocomplete="off" maxlength="4" autofocus><button>Ver resultados</button></form>${falla?'<p class="err">Dato incorrecto. Inténtelo de nuevo.</p>':""}</div>`;
+  document.getElementById("f").onsubmit=async ev=>{
+    ev.preventDefault();const pin=document.getElementById("pin").value.toLowerCase().replace(/[^0-9a-z]/g,"");
+    try{mostrar(await descifrar(o,pin))}catch(e){pedirPin(o,true)}};
+}
+(async()=>{
+  if(!id||!secreto)return msg("Enlace incompleto","Escanee de nuevo el código QR de su factura.");
+  if(!(window.crypto&&crypto.subtle))return msg("Navegador no compatible","Abra este enlace en un navegador actualizado.");
+  let r;try{r=await fetch(`${RAW}/d/${id}.json?t=${Date.now()}`,{cache:"no-store"})}catch(e){return msg("Sin conexión","Revise su internet e inténtelo de nuevo.")}
+  if(r.status==404)return msg("Resultados en proceso","Sus resultados aún no están listos o el enlace no es válido. Vuelva a intentarlo más tarde.");
+  if(!r.ok)return msg("No se pudo cargar","Inténtelo de nuevo en unos minutos.");
+  const o=await r.json();
+  if(o.pin)pedirPin(o,false);else{try{mostrar(await descifrar(o,""))}catch(e){msg("Enlace no válido","Escanee de nuevo el código QR de su factura.")}}
+})();
+</script></body></html>
