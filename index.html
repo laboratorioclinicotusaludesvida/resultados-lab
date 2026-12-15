@@ -37,7 +37,7 @@ async function descifrar(o,pin){
 function mostrar(d){
   document.title="Resultados "+d.factura;
   document.documentElement.style.setProperty("--c",/^#[0-9a-f]{6}$/i.test(d.lab.color)?d.lab.color:"#0056b3");
-  const lg=l=>`<img src="${RAW}/logos/${l}.png?v=2e4e303a699e" alt="" onerror="this.style.visibility='hidden'">`;
+  const lg=l=>`<img src="${RAW}/logos/${l}.png?v=361f5db52246" alt="" onerror="this.style.visibility='hidden'">`;
   let h=`<div class="card top"><div class="cab">${lg("izq")}<div class="c"><h1>${esc(d.lab.nombre)}</h1><div class="mut">${esc(d.lab.lema||"")}</div><div class="mut">${esc([d.lab.dir,d.lab.tel].filter(Boolean).join(" · "))}</div></div>${lg("der")}</div></div>
   <div class="card"><h2>Paciente</h2><b>${esc(d.paciente)}</b><div class="mut">${esc([d.edad,d.sexo=="M"?"Masculino":d.sexo=="F"?"Femenino":""].filter(Boolean).join(" · "))}</div>
   <div class="mut">Factura ${esc(d.factura)} · ${esc((d.fecha||"").slice(0,16))}${d.medico?" · Médico: "+esc(d.medico):""}</div></div>`;
@@ -49,9 +49,9 @@ function mostrar(d){
     }
     h+=`</table></div>`;
   }
-  h+=`<div class="card mut">Validado ${esc((d.validado||"").slice(0,16))}${d.validador?" por "+esc(d.validador):""}${d.lab.resp?" · "+esc(d.lab.resp):""}.<br>Estos resultados no sustituyen la valoración de su médico.
+  h+=`<div class="card mut">Validado ${esc((d.validado||"").slice(0,16))}${(d.lab.resp||d.validador)?" por "+esc(d.lab.resp||d.validador):""}.<br>Estos resultados no sustituyen la valoración de su médico.
   <p class="no c"><button class="s" onclick="print()">Imprimir / guardar PDF</button></p></div>`;
-  h+=`<div class="pie no">Sistema: RC Servicios Informáticos · Ing. Reynaldo Calero</div>`;
+  h+=`<div class="pie no"><img src="${RAW}/logos/rc.png?v=361f5db52246" alt="" width="22" height="22" style="vertical-align:middle;margin-right:6px" onerror="this.remove()">© 2026 RC Servicios Informáticos.</div>`;
   app.innerHTML=h;
 }
 function pedirPin(o,falla){
